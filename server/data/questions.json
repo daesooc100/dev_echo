@@ -1,0 +1,143 @@
+[
+  {
+    "id": "q-101",
+    "title": "React 19에서 useActionState와 useOptimistic을 실제 폼 업데이트에 활용하는 패턴이 궁금합니다.",
+    "content": "안녕하세요! React 18에서 서버 액션이나 폼 상태 관리를 할 때 react-hook-form이나 useState로 로딩/에러 처리하던 방식을 React 19의 비동기 트랜지션을 활용한 패턴으로 마이그레이션 중입니다.\n\n실제 좋아요 버튼이나 댓글 작성 폼에서 서버 응답을 기다리지 않고 즉시 UI를 반영하는 optimistic update 패턴과 폼 검증 상태 처리를 useActionState로 어떻게 조합하는지 실무 예제가 궁금합니다!",
+    "codeSnippet": "import { useActionState, useOptimistic } from 'react';\n\n// 댓글 추가 서버 액션\nasync function addCommentAction(previousState: any, formData: FormData) {\n  const comment = formData.get('comment') as string;\n  // 서버 통신 시뮬레이션\n  const res = await fetch('/api/comments', {\n    method: 'POST',\n    body: JSON.stringify({ comment }),\n  });\n  return await res.json();\n}",
+    "language": "typescript",
+    "author": "DevKangaroo",
+    "authorAvatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces",
+    "authorRole": "Frontend Senior",
+    "category": "Frontend",
+    "tags": ["React19", "TypeScript", "StateManagement", "FormHandling"],
+    "createdAt": "2026-07-22T14:30:00Z",
+    "votes": 24,
+    "views": 412,
+    "answerCount": 2,
+    "isSolved": true,
+    "isBookmarked": true,
+    "answers": [
+      {
+        "id": "a-101-1",
+        "questionId": "q-101",
+        "author": "ReactNinja",
+        "authorAvatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=faces",
+        "authorBadge": "React Core Contributor",
+        "content": "React 19의 `useOptimistic`과 `useActionState` 조합은 사용자 경험을 극적으로 끌어올리는 아주 깔끔한 패턴입니다.\n\n핵심 포인트는 다음과 같습니다:\n1. `useActionState`로 실제 서버 제출 액션 상태(pending, error, result)를 다룹니다.\n2. `useOptimistic`을 이용해 폼이 submit될 때 UI 목록에 가짜(optimistic) 아이템을 즉시 덧붙입니다.\n3. 서버 액션이 완료되면 실제 리액트 렌더링이 서버 리턴값으로 자동 조화(Reconciliation)됩니다.",
+        "codeSnippet": "function CommentForm({ currentComments }: { currentComments: string[] }) {\n  const [state, formAction, isPending] = useActionState(addCommentAction, { success: true });\n  \n  const [optimisticComments, addOptimisticComment] = useOptimistic(\n    currentComments,\n    (state, newComment: string) => [...state, `${newComment} (전송 중...)`]\n  );\n\n  return (\n    <div>\n      <ul>\n        {optimisticComments.map((c, i) => (\n          <li key={i}>{c}</li>\n        ))}\n      </ul>\n      <form action={async (formData) => {\n        const text = formData.get('comment') as string;\n        addOptimisticComment(text);\n        await formAction(formData);\n      }}>\n        <input name=\"comment\" required placeholder=\"댓글을 입력하세요...\" />\n        <button type=\"submit\" disabled={isPending}>작성</button>\n      </form>\n    </div>\n  );\n}",
+        "language": "typescript",
+        "createdAt": "2026-07-22T15:10:00Z",
+        "votes": 18,
+        "isAccepted": true
+      },
+      {
+        "id": "a-101-2",
+        "questionId": "q-101",
+        "author": "Gemini AI Advisor",
+        "isAI": true,
+        "authorBadge": "AI Dev Mentor",
+        "content": "추가 팁으로 네트워크 오류 발생 시 rollback 처리도 중요합니다!\n`useOptimistic`은 액션 함수 실행이 완료되거나 throw되면 자동으로 이전 상태(currentComments)로 복원됩니다.\n따라서 별도의 수동 되돌리기(Rollback) 로직을 작성할 필요 없이, 서버 액션에서 실패 시 에러만 throw하면 리액트가 원래 상태로 깨끗하게 되돌려줍니다.",
+        "createdAt": "2026-07-22T15:20:00Z",
+        "votes": 9,
+        "isAccepted": false
+      }
+    ]
+  },
+  {
+    "id": "q-102",
+    "title": "PostgreSQL에서 1,000만 건 테이블의 타임스탬프 범위 조회 성능이 떨어질 때 B-Tree vs BRIN 인덱스 선택 기준",
+    "content": "현재 로그성 빅데이터 테이블(약 1,500만 행)을 운영 중입니다.\n주요 쿼리는 최근 3일치 로그를 조회하는 `WHERE created_at >= NOW() - INTERVAL '3 days'` 구문입니다.\n\nB-Tree 인덱스를 걸어 두었으나 인덱스 용량만 2GB에 달해 메모리 낭비가 심하고, 새로운 로그 입력 시 인덱스 업데이트 오버헤드가 큽니다.\nBRIN (Block Range Index)으로 교체하면 용량 절감 및 조회 성능 개선 효과가 클지 경험자분들의 의견을 구합니다!",
+    "codeSnippet": "-- 현재 인덱스\nCREATE INDEX idx_logs_created_at ON user_logs (created_at DESC);\n\n-- 고려 중인 BRIN 인덱스\nCREATE INDEX idx_logs_created_at_brin ON user_logs USING brin (created_at);",
+    "language": "sql",
+    "author": "DBA_Wizard",
+    "authorAvatar": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&crop=faces",
+    "authorRole": "Database Engineer",
+    "category": "Database",
+    "tags": ["PostgreSQL", "DatabaseIndex", "PerformanceTuning", "BRIN", "SQL"],
+    "createdAt": "2026-07-22T11:00:00Z",
+    "votes": 31,
+    "views": 680,
+    "answerCount": 1,
+    "isSolved": true,
+    "isBookmarked": false,
+    "answers": [
+      {
+        "id": "a-102-1",
+        "questionId": "q-102",
+        "author": "DataArch",
+        "authorAvatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=faces",
+        "authorBadge": "PostgreSQL Certified",
+        "content": "**BRIN (Block Range Index) 사용 시 완벽한 유즈케이스입니다!**\n\nBRIN 인덱스는 데이터가 물리적으로 디스크에 시간순으로 순차 정렬되어 채워지는(Physical correlation ≈ 1.0) 시리얼/타임스탬프 컬럼에 최적화되어 있습니다.\n\n**장점:**\n1. **용량 99% 절감**: B-Tree가 2GB라면 BRIN은 몇 MB 수준으로 감소합니다.\n2. **INSERT 오버헤드 거의 없음**: 페이지 블록 범위의 min/max만 기록하므로 행 단위 인덱스 갱신이 발생하지 않습니다.",
+        "createdAt": "2026-07-22T12:15:00Z",
+        "votes": 27,
+        "isAccepted": true
+      }
+    ]
+  },
+  {
+    "id": "q-103",
+    "title": "Go 언어에서 Goroutine Leak(고루틴 누수) 추적 및 Context 타임아웃 안에서 안전하게 락 처리하는 방법",
+    "content": "Go 백엔드 API 서비스에서 대량의 외부 HTTP API 요청을 수신할 때 메모리 사용량이 계속 증가하다가 OOM이 발생하는 이슈가 있습니다.\npprof 분석 결과 goroutine 개수가 떨어지지 않고 누수되고 있었습니다.\n\n채널(Channel)이나 Context 타임아웃 발생 시 고루틴이 영원히 차단(Blocked)되는 현상을 방지하는 안전한 패턴 표준이 궁금합니다.",
+    "codeSnippet": "func fetchExternalData(ctx context.Context, url string) (string, error) {\n  ch := make(chan string) // unbuffered channel!\n  \n  go func() {\n    res, _ := http.Get(url)\n    ch <- res.Status\n  }()\n\n  select {\n  case <-ctx.Done():\n    return \"\", ctx.Err()\n  case res := <-ch:\n    return res, nil\n  }\n}",
+    "language": "go",
+    "author": "GopherKorea",
+    "authorAvatar": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100&h=100&fit=crop&crop=faces",
+    "authorRole": "Backend Developer",
+    "category": "Backend",
+    "tags": ["Go", "Golang", "Goroutine", "Concurrency", "MemoryLeak"],
+    "createdAt": "2026-07-21T18:20:00Z",
+    "votes": 19,
+    "views": 390,
+    "answerCount": 1,
+    "isSolved": false,
+    "isBookmarked": false,
+    "answers": [
+      {
+        "id": "a-103-1",
+        "questionId": "q-103",
+        "author": "GoGuru",
+        "authorAvatar": "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=100&h=100&fit=crop&crop=faces",
+        "authorBadge": "Go Core Enthusiast",
+        "content": "Unbuffered channel을 수신 측에서 context cancel로 끊어버리면 고루틴이 영원히 block됩니다.\n\nBuffered Channel 1개 사용(`make(chan string, 1)`) 및 `http.NewRequestWithContext`를 적용해보세요.",
+        "codeSnippet": "func fetchExternalData(ctx context.Context, url string) (string, error) {\n  ch := make(chan string, 1)\n  go func() {\n    req, err := http.NewRequestWithContext(ctx, \"GET\", url, nil)\n    if err != nil { return }\n    resp, err := http.DefaultClient.Do(req)\n    if err != nil { return }\n    defer resp.Body.Close()\n    ch <- resp.Status\n  }()\n  select {\n  case <-ctx.Done(): return \"\", ctx.Err()\n  case res := <-ch: return res, nil\n  }\n}",
+        "language": "go",
+        "createdAt": "2026-07-21T19:00:00Z",
+        "votes": 15,
+        "isAccepted": false
+      }
+    ]
+  },
+  {
+    "id": "q-104",
+    "title": "Docker 멀티스테이지 빌드로 Node.js / React 빌드 결과물 크기를 1/10 수준으로 줄이는 Dockerfile 정석",
+    "content": "Docker 이미지 빌드 시 node_modules와 devDependencies가 모두 포함되어 이미지가 1.2GB에 육박하고 빌드 속도가 매우 느립니다.\nDistroless나 Alpine base를 써서 최적화된 Production 전용 무중단 배포 Dockerfile 구성을 공유받고 싶습니다.",
+    "codeSnippet": "# 현재 크기가 너무 큰 Dockerfile\nFROM node:20\nWORKDIR /app\nCOPY . .\nRUN npm install\nRUN npm run build\nCMD [\"npm\", \"run\", \"start\"]",
+    "language": "dockerfile",
+    "author": "CloudDeployer",
+    "authorAvatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop&crop=faces",
+    "authorRole": "DevOps Lead",
+    "category": "DevOps & Cloud",
+    "tags": ["Docker", "DevOps", "CI/CD", "NodeJS", "Container"],
+    "createdAt": "2026-07-20T09:15:00Z",
+    "votes": 42,
+    "views": 920,
+    "answerCount": 1,
+    "isSolved": true,
+    "isBookmarked": false,
+    "answers": [
+      {
+        "id": "a-104-1",
+        "questionId": "q-104",
+        "author": "DockerCaptain",
+        "authorAvatar": "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100&h=100&fit=crop&crop=faces",
+        "authorBadge": "Cloud Native Engineer",
+        "content": "Node.js 멀티스테이지 빌드는 deps -> builder -> runner 3단계 분리를 추천합니다.",
+        "codeSnippet": "FROM node:20-alpine AS base\nFROM base AS deps\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci --only=production\n\nFROM base AS builder\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci\nCOPY . .\nRUN npm run build\n\nFROM base AS runner\nWORKDIR /app\nENV NODE_ENV=production\nCOPY --from=deps /app/node_modules ./node_modules\nCOPY --from=builder /app/dist ./dist\nEXPOSE 3000\nCMD [\"node\", \"dist/server.cjs\"]",
+        "language": "dockerfile",
+        "createdAt": "2026-07-20T10:40:00Z",
+        "votes": 35,
+        "isAccepted": true
+      }
+    ]
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "name": "DevAsk - Programmer Q&A & AI Developer Hub",
+  "description": "Interactive developer community Q&A platform featuring specialized AI developer personas, multi-turn code debugging, system architecture advice, and live code snippet execution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
